@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>会议室预约系统</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;background:#f0f2f5;color:#1a1a2e;line-height:1.6}
+
+/* Header */
+.header{background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:#fff;padding:16px 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;box-shadow:0 2px 12px rgba(102,126,234,.3)}
+.header h1{font-size:20px;font-weight:700;display:flex;align-items:center;gap:8px}
+.header .icon-box{width:28px;height:28px;background:rgba(255,255,255,.2);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px}
+.header .right-info{display:flex;align-items:center;gap:12px}
+.header .badge{background:rgba(255,255,255,.2);padding:2px 10px;border-radius:12px;font-size:12px}
+.status-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:4px}
+.status-dot.online{background:#4ade80}
+.status-dot.offline{background:#f87171}
+
+/* Date Bar */
+.date-bar{display:flex;gap:6px;padding:12px 24px;overflow-x:auto;background:#fff;border-bottom:1px solid #e8ecf1}
+.date-bar button{min-width:56px;padding:6px 8px;border:1.5px solid #e0e4ea;border-radius:8px;background:#fff;cursor:pointer;text-align:center;transition:all .2s;font-size:12px}
+.date-bar button:hover{border-color:#667eea;background:#f5f3ff}
+.date-bar button.active{background:#667eea;color:#fff;border-color:#667eea;box-shadow:0 2px 8px rgba(102,126,234,.3)}
+.date-bar button .day{font-weight:600;font-size:13px}
+.date-bar button .week{color:#999;font-size:11px}
+.date-bar button.active .week{color:rgba(255,255,255,.8)}
+.date-bar button .count{display:inline-block;background:#667eea;color:#fff;font-size:10px;min-width:14px;height:14px;line-height:14px;border-radius:7px;margin-top:2px}
+.date-bar button.active .count{background:rgba(255,255,255,.3)}
+
+/* Tabs */
+.tabs{display:flex;gap:0;padding:0 24px;background:#fff;border-bottom:2px solid #e8ecf1}
+.tab-btn{padding:10px 20px;border:none;background:none;cursor:pointer;font-size:14px;color:#888;position:relative;font-weight:500;transition:color .2s}
+.tab-btn:hover{color:#667eea}
+.tab-btn.active{color:#667eea}
+.tab-btn.active::after{content:"";position:absolute;bottom:-2px;left:0;right:0;height:2px;background:#667eea;border-radius:2px}
+
+/* Content */
+.content{padding:16px 24px}
+.tab-panel{display:none}
+.tab-panel.show{display:block}
+
+/* Room Cards */
+.room-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:16px}
+.room-card{border-radius:12px;padding:14px 16px;border:1.5px solid;transition:transform .15s}
+.room-card:hover{transform:translateY(-2px)}
+.room-card h3{font-size:15px;font-weight:700;margin-bottom:4px}
+.room-card p{font-size:12px;color:#555}
+.room-card .tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:4px;margin-left:6px;background:rgba(0,0,0,.06);color:#666}
+.room-blue{background:#eff6ff;border-color:#bfdbfe;color:#1e40af}
+.room-green{background:#ecfdf5;border-color:#a7f3d0;color:#065f46}
+.room-amber{background:#fffbeb;border-color:#fde68a;color:#92400e}
+
+/* Grid */
+.grid-container{background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.grid-header{display:grid;grid-template-columns:80px repeat(3,1fr);border-bottom:1px solid #e8ecf1;background:#fafbfc}
+.grid-header>div{padding:10px 8px;font-size:13px;font-weight:600;text-align:center;color:#555}
+.grid-row{display:grid;grid-template-columns:80px repeat(3,1fr);border-bottom:1px solid #f0f0f0;min-height:48px}
+.grid-row:hover{background:#faf8ff}
+.grid-time{display:flex;align-items:center;justify-content:center;font-size:12px;color:#888;font-family:monospace}
+.grid-cell{border-left:1px solid #f0f0f0;padding:4px;min-height:48px;position:relative}
+.grid-cell.free{cursor:pointer;transition:background .15s}
+.grid-cell.free:hover{background:#f0ebff}
+.grid-cell.free:hover::after{content:"+";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#667eea;font-size:18px;font-weight:700;opacity:.5}
+
+/* Booking Block */
+.booking-block{border-radius:6px;padding:4px 8px;font-size:12px;position:relative;cursor:default;line-height:1.4}
+.booking-block .bk-title{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.booking-block .bk-info{color:rgba(0,0,0,.5);font-size:11px}
+.booking-block .cancel-btn{position:absolute;top:2px;right:4px;background:none;border:none;cursor:pointer;font-size:14px;color:rgba(0,0,0,.3);display:none;width:18px;height:18px;line-height:18px;text-align:center;border-radius:50%}
+.booking-block:hover .cancel-btn{display:block}
+.booking-block:hover .cancel-btn:hover{background:rgba(0,0,0,.08);color:#e74c3c}
+.booking-blue{background:#dbeafe;border-left:3px solid #3b82f6;color:#1e3a5f}
+.booking-green{background:#d1fae5;border-left:3px solid #10b981;color:#064e3b}
+.booking-amber{background:#fef3c7;border-left:3px solid #f59e0b;color:#78350f}
+
+/* List */
+.list-item{background:#fff;border-radius:10px;padding:12px 16px;margin-bottom:8px;box-shadow:0 1px 3px rgba(0,0,0,.05);display:flex;align-items:center;gap:12px;transition:box-shadow .2s}
+.list-item:hover{box-shadow:0 3px 10px rgba(0,0,0,.1)}
+.list-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.list-item .time-col{font-size:13px;font-weight:600;min-width:110px;color:#444}
+.list-item .detail{flex:1}
+.list-item .detail .bk-title{font-weight:600;font-size:14px}
+.list-item .detail .meta{font-size:12px;color:#888}
+.list-item .cancel-text{background:none;border:1px solid #e0e0e0;border-radius:6px;padding:4px 12px;cursor:pointer;font-size:12px;color:#888;transition:all .2s}
+.list-item .cancel-text:hover{border-color:#e74c3c;color:#e74c3c}
+.empty-state{text-align:center;padding:40px;color:#aaa;font-size:14px}
+
+/* Modal */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:200;display:none;align-items:center;justify-content:center;backdrop-filter:blur(2px)}
+.overlay.show{display:flex}
+.modal{background:#fff;border-radius:16px;padding:24px;width:420px;max-width:90vw;max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.2);animation:slideUp .25s ease}
+@keyframes slideUp{from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1}}
+.modal h2{font-size:18px;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.form-group{margin-bottom:14px}
+.form-group label{display:block;font-size:13px;font-weight:600;margin-bottom:4px;color:#555}
+.form-group input,.form-group select{width:100%;padding:8px 12px;border:1.5px solid #e0e4ea;border-radius:8px;font-size:14px;transition:border-color .2s;outline:none;background:#fff}
+.form-group input:focus,.form-group select:focus{border-color:#667eea;box-shadow:0 0 0 3px rgba(102,126,234,.15)}
+.form-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.modal-actions{display:flex;gap:10px;margin-top:20px}
+.btn{padding:8px 20px;border-radius:8px;border:none;font-size:14px;font-weight:600;cursor:pointer;transition:all .2s}
+.btn-primary{background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;box-shadow:0 2px 8px rgba(102,126,234,.3)}
+.btn-primary:hover{box-shadow:0 4px 14px rgba(102,126,234,.4);transform:translateY(-1px)}
+.btn-primary:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.btn-secondary{background:#f0f2f5;color:#666}
+.btn-secondary:hover{background:#e4e7eb}
+.error-msg{color:#e74c3c;font-size:12px;margin-top:4px}
+.capacity-info{font-size:12px;color:#888;padding:8px 12px;background:#f8f9fd;border-radius:6px;display:flex;justify-content:space-between;align-items:center}
+
+/* Toast */
+.toast{position:fixed;top:20px;left:50%;transform:translateX(-50%);padding:10px 24px;border-radius:10px;font-size:14px;font-weight:500;z-index:300;animation:fadeInOut 2.5s ease;pointer-events:none}
+.toast-success{background:#10b981;color:#fff;box-shadow:0 4px 14px rgba(16,185,129,.3)}
+.toast-error{background:#ef4444;color:#fff;box-shadow:0 4px 14px rgba(239,68,68,.3)}
+@keyframes fadeInOut{0%{opacity:0;transform:translateX(-50%) translateY(-10px)}10%{opacity:1;transform:translateX(-50%) translateY(0)}80%{opacity:1}100%{opacity:0;transform:translateX(-50%) translateY(-10px)}}
+
+/* Loading */
+.loading{text-align:center;padding:40px;color:#aaa}
+.spinner{display:inline-block;width:24px;height:24px;border:3px solid #ddd;border-top-color:#667eea;border-radius:50%;animation:spin .8s linear infinite;vertical-align:middle;margin-right:8px}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1><span class="icon-box">&#128197;</span> 会议室预约系统</h1>
+  <div class="right-info">
+    <span id="serverStatus"><span class="status-dot offline"></span>未连接</span>
+    <span class="badge" id="todayCount">0 个预约</span>
+  </div>
+</div>
+
+<div class="date-bar" id="dateBar"></div>
+
+<div class="tabs">
+  <button class="tab-btn active" data-tab="grid">时间格子</button>
+  <button class="tab-btn" data-tab="today">今日预约</button>
+  <button class="tab-btn" data-tab="all">我的预约</button>
+</div>
+
+<div class="content">
+  <div class="tab-panel show" id="panel-grid">
+    <div class="room-cards" id="roomCards"></div>
+    <div id="gridArea"><div class="loading"><span class="spinner"></span>加载中...</div></div>
+  </div>
+  <div class="tab-panel" id="panel-today">
+    <div id="todayList"><div class="loading"><span class="spinner"></span>加载中...</div></div>
+  </div>
+  <div class="tab-panel" id="panel-all">
+    <div id="allList"><div class="loading"><span class="spinner"></span>加载中...</div></div>
+  </div>
+</div>
+
+<!-- 预约弹窗 -->
+<div class="overlay" id="overlay">
+  <div class="modal" id="modal">
+    <h2 id="modalTitle">预约会议室</h2>
+    <div class="form-row">
+      <div class="form-group">
+        <label>开始时间</label>
+        <select id="formStart"></select>
+      </div>
+      <div class="form-group">
+        <label>时长</label>
+        <select id="formDuration">
+          <option value="1">1 小时</option>
+          <option value="2">2 小时</option>
+          <option value="3">3 小时</option>
+          <option value="4">4 小时</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>会议室</label>
+        <select id="formRoom"></select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>会议主题 *</label>
+      <input id="formTitle" placeholder="例如：产品需求评审" maxlength="50">
+    </div>
+    <div class="form-group">
+      <label>预约人 *</label>
+      <input id="formOrg" placeholder="请输入姓名" maxlength="20">
+    </div>
+    <div class="capacity-info">
+      <span>参会人数: <input id="formAttendees" type="number" min="1" value="2" style="width:50px;border:1px solid #ddd;border-radius:4px;padding:2px 6px;text-align:center;font-size:13px"></span>
+      <span id="capacityHint">容量: 8 人</span>
+    </div>
+    <div class="form-group" style="margin-top:10px">
+      <label>备注</label>
+      <input id="formNote" placeholder="可选，补充说明" maxlength="100">
+    </div>
+    <div id="formError" class="error-msg" style="display:none"></div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal()">取消</button>
+      <button class="btn btn-primary" id="submitBtn" onclick="submitBooking()">确认预约</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ========== 配置 ==========
+var API_BASE = '';  // 同源，留空即可
+var ROOMS = [
+  { id:'r1', name:'星辰厅', capacity:8, floor:'3F', equip:'投影仪、白板、视频会议', cls:'blue', bookingCls:'booking-blue', dotColor:'#3b82f6' },
+  { id:'r2', name:'创新厅', capacity:6, floor:'5F', equip:'电视屏幕、白板', cls:'green', bookingCls:'booking-green', dotColor:'#10b981' },
+  { id:'r3', name:'灵感厅', capacity:4, floor:'2F', equip:'电视屏幕', cls:'amber', bookingCls:'booking-amber', dotColor:'#f59e0b' }
+];
+var HOURS = [];
+for (var i = 8; i <= 19; i++) HOURS.push(i);
+var WEEKDAYS = ['周日','周一','周二','周三','周四','周五','周六'];
+
+var selectedDate = toDateStr(0);
+var bookingsCache = [];
+
+// ========== 工具函数 ==========
+function toDateStr(offset) {
+  var d = new Date(); d.setDate(d.getDate() + offset);
+  return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate());
+}
+function pad(n) { return n < 10 ? '0'+n : ''+n; }
+function fmtDate(s) {
+  var d = new Date(s + 'T00:00:00');
+  return (d.getMonth()+1) + '/' + d.getDate() + ' ' + WEEKDAYS[d.getDay()];
+}
+function fmtHour(h) { return pad(h) + ':00'; }
+function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+function showToast(msg, type) {
+  var el = document.createElement('div');
+  el.className = 'toast toast-' + (type||'success');
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(function(){ if(el.parentNode) el.remove(); }, 2600);
+}
+
+// ========== API ==========
+var api = {
+  get: function(url) { return fetch(API_BASE + url).then(function(r){ return r.json(); }); },
+  post: function(url, data) {
+    return fetch(API_BASE + url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    }).then(function(r) {
+      if (!r.ok) return r.json().then(function(e){ throw new Error(e.error || '请求失败'); });
+      return r.json();
+    });
+  },
+  del: function(url) {
+    return fetch(API_BASE + url, { method: 'DELETE' }).then(function(r){
+      if (!r.ok) return r.json().then(function(e){ throw new Error(e.error || '删除失败'); });
+      return r.json();
+    });
+  }
+};
+
+// ========== 数据加载 ==========
+function loadBookings() {
+  api.get('/api/bookings').then(function(data) {
+    bookingsCache = data;
+    setServerStatus(true);
+    render();
+  }).catch(function(e) {
+    setServerStatus(false);
+    console.error('加载预约数据失败:', e);
+  });
+}
+
+function setServerStatus(online) {
+  var el = document.getElementById('serverStatus');
+  if (online) {
+    el.innerHTML = '<span class="status-dot online"></span>已连接';
+  } else {
+    el.innerHTML = '<span class="status-dot offline"></span>未连接';
+  }
+}
+
+// ========== 渲染 ==========
+function render() {
+  renderDateBar();
+  renderRoomCards();
+  renderGrid();
+  renderTodayList();
+  renderAllList();
+  updateCount();
+}
+
+function updateCount() {
+  var c = bookingsCache.filter(function(b){ return b.date === selectedDate; }).length;
+  document.getElementById('todayCount').textContent = c + ' 个预约';
+}
+
+function renderDateBar() {
+  var bar = document.getElementById('dateBar');
+  bar.innerHTML = '';
+  for (var i = 0; i < 14; i++) {
+    var d = toDateStr(i);
+    var btn = document.createElement('button');
+    if (d === selectedDate) btn.className = 'active';
+    var cnt = bookingsCache.filter(function(b){ return b.date === d; }).length;
+    var dObj = new Date(d + 'T00:00:00');
+    btn.innerHTML = '<div class="day">' + (dObj.getMonth()+1) + '/' + dObj.getDate() + '</div>' +
+      '<div class="week">' + WEEKDAYS[dObj.getDay()] + '</div>' +
+      (cnt > 0 ? '<div class="count">' + cnt + '</div>' : '');
+    btn.onclick = (function(dd){ return function(){ selectedDate = dd; render(); }; })(d);
+    bar.appendChild(btn);
+  }
+}
+
+function renderRoomCards() {
+  var c = document.getElementById('roomCards');
+  c.innerHTML = '';
+  ROOMS.forEach(function(r) {
+    var div = document.createElement('div');
+    div.className = 'room-card room-' + r.cls;
+    div.innerHTML = '<h3>' + r.name + ' <span class="tag">' + r.floor + '</span></h3><p>' + r.capacity + ' 人 · ' + r.equip + '</p>';
+    c.appendChild(div);
+  });
+}
+
+function getBookingAt(roomId, date, hour) {
+  for (var i = 0; i < bookingsCache.length; i++) {
+    var b = bookingsCache[i];
+    if (b.roomId === roomId && b.date === date && hour >= b.startTime && hour < b.endTime) return b;
+  }
+  return null;
+}
+
+function renderGrid() {
+  var gridArea = document.getElementById('gridArea');
+  var html = '<div class="grid-container"><div class="grid-header"><div>时间</div>';
+  ROOMS.forEach(function(r){ html += '<div>' + r.name + '</div>'; });
+  html += '</div>';
+
+  var covered = {};
+  HOURS.forEach(function(h) {
+    html += '<div class="grid-row"><div class="grid-time">' + fmtHour(h) + '</div>';
+    ROOMS.forEach(function(r) {
+      var key = r.id + '_' + h;
+      if (covered[key]) return;
+      var bk = getBookingAt(r.id, selectedDate, h);
+      if (bk) {
+        for (var j = bk.startTime + 1; j < bk.endTime; j++) covered[r.id + '_' + j] = true;
+        if (bk.startTime === h) {
+          var span = bk.endTime - bk.startTime;
+          html += '<div class="grid-cell"><div class="booking-block ' + r.bookingCls + '" style="min-height:' + (span*48-8) + 'px">' +
+            '<div class="bk-title">' + esc(bk.title) + '</div>' +
+            '<div class="bk-info">' + fmtHour(bk.startTime) + '-' + fmtHour(bk.endTime) + ' · ' + esc(bk.organizer) + ' · ' + bk.attendees + '人</div>' +
+            '<button class="cancel-btn" onclick="event.stopPropagation();cancelBooking(\'' + bk.id + '\')" title="取消预约">&times;</button>' +
+            '</div></div>';
+        }
+      } else {
+        html += '<div class="grid-cell free" onclick="openModal(\'' + r.id + '\',' + h + ')"></div>';
+      }
+    });
+    html += '</div>';
+  });
+  html += '</div>';
+  gridArea.innerHTML = html;
+}
+
+function renderTodayList() {
+  var c = document.getElementById('todayList');
+  var list = bookingsCache.filter(function(b){ return b.date === selectedDate; })
+    .sort(function(a,b){ return a.startTime - b.startTime; });
+  if (!list.length) { c.innerHTML = '<div class="empty-state">今天暂无预约，点击空闲时段即可预约</div>'; return; }
+  c.innerHTML = list.map(function(b) {
+    var r = ROOMS.find(function(rm){ return rm.id === b.roomId; });
+    return '<div class="list-item"><div class="list-dot" style="background:' + (r?r.dotColor:'#ccc') + '"></div>' +
+      '<div class="time-col">' + fmtHour(b.startTime) + ' - ' + fmtHour(b.endTime) + '</div>' +
+      '<div class="detail"><div class="bk-title">' + esc(b.title) + '</div><div class="meta">' + (r?r.name:'') + ' · ' + esc(b.organizer) + ' · ' + b.attendees + '人</div></div>' +
+      '<button class="cancel-text" onclick="cancelBooking(\'' + b.id + '\')">取消</button></div>';
+  }).join('');
+}
+
+function renderAllList() {
+  var c = document.getElementById('allList');
+  var today = toDateStr(0);
+  var list = bookingsCache.filter(function(b){ return b.date >= today; })
+    .sort(function(a,b){ return a.date.localeCompare(b.date) || a.startTime - b.startTime; }).slice(0,50);
+  if (!list.length) { c.innerHTML = '<div class="empty-state">暂无预约记录</div>'; return; }
+  c.innerHTML = list.map(function(b) {
+    var r = ROOMS.find(function(rm){ return rm.id === b.roomId; });
+    return '<div class="list-item"><div class="list-dot" style="background:' + (r?r.dotColor:'#ccc') + '"></div>' +
+      '<div class="time-col">' + fmtDate(b.date) + '<br>' + fmtHour(b.startTime) + '-' + fmtHour(b.endTime) + '</div>' +
+      '<div class="detail"><div class="bk-title">' + esc(b.title) + '</div><div class="meta">' + (r?r.name:'') + ' · ' + esc(b.organizer) + ' · ' + b.attendees + '人' + (b.note?' · '+esc(b.note):'') + '</div></div>' +
+      '<button class="cancel-text" onclick="cancelBooking(\'' + b.id + '\')">取消</button></div>';
+  }).join('');
+}
+
+// ========== Tabs ==========
+document.querySelectorAll('.tab-btn').forEach(function(btn) {
+  btn.onclick = function() {
+    document.querySelectorAll('.tab-btn').forEach(function(b){ b.classList.remove('active'); });
+    document.querySelectorAll('.tab-panel').forEach(function(p){ p.classList.remove('show'); });
+    btn.classList.add('active');
+    document.getElementById('panel-' + btn.dataset.tab).classList.add('show');
+  };
+});
+
+// ========== Modal ==========
+function openModal(roomId, hour) {
+  var r = ROOMS.find(function(rm){ return rm.id === roomId; });
+  document.getElementById('modalTitle').innerHTML = '<span class="list-dot" style="background:' + r.dotColor + '"></span> 预约 ' + r.name;
+  document.getElementById('capacityHint').textContent = '容量: ' + r.capacity + ' 人';
+  document.getElementById('formAttendees').max = r.capacity;
+
+  var sel = document.getElementById('formStart');
+  sel.innerHTML = '';
+  HOURS.forEach(function(h) {
+    var opt = document.createElement('option');
+    opt.value = h; opt.textContent = fmtHour(h);
+    if (h === hour) opt.selected = true;
+    sel.appendChild(opt);
+  });
+
+  var roomSel = document.getElementById('formRoom');
+  roomSel.innerHTML = '';
+  ROOMS.forEach(function(rm) {
+    var opt = document.createElement('option');
+    opt.value = rm.id; opt.textContent = rm.name + ' (' + rm.capacity + '人)';
+    if (rm.id === roomId) opt.selected = true;
+    roomSel.appendChild(opt);
+  });
+
+  // 切换会议室时更新容量
+  roomSel.onchange = function() {
+    var rm = ROOMS.find(function(rm){ return rm.id === roomSel.value; });
+    document.getElementById('capacityHint').textContent = '容量: ' + rm.capacity + ' 人';
+  };
+
+  document.getElementById('formDuration').value = '1';
+  document.getElementById('formTitle').value = '';
+  document.getElementById('formOrg').value = '';
+  document.getElementById('formAttendees').value = 2;
+  document.getElementById('formNote').value = '';
+  document.getElementById('formError').style.display = 'none';
+  document.getElementById('submitBtn').disabled = false;
+  document.getElementById('overlay').classList.add('show');
+}
+
+function closeModal() {
+  document.getElementById('overlay').classList.remove('show');
+}
+document.getElementById('overlay').onclick = function(e) {
+  if (e.target === this) closeModal();
+};
+
+function submitBooking() {
+  var roomId = document.getElementById('formRoom').value;
+  var start = parseInt(document.getElementById('formStart').value);
+  var dur = parseInt(document.getElementById('formDuration').value);
+  var title = document.getElementById('formTitle').value.trim();
+  var organizer = document.getElementById('formOrg').value.trim();
+  var attendees = parseInt(document.getElementById('formAttendees').value) || 1;
+  var note = document.getElementById('formNote').value.trim();
+  var r = ROOMS.find(function(rm){ return rm.id === roomId; });
+  var errEl = document.getElementById('formError');
+
+  if (!title) { errEl.textContent = '请填写会议主题'; errEl.style.display = 'block'; return; }
+  if (!organizer) { errEl.textContent = '请填写预约人'; errEl.style.display = 'block'; return; }
+  if (attendees > r.capacity) { errEl.textContent = '参会人数超过容量 ' + r.capacity + ' 人'; errEl.style.display = 'block'; return; }
+  if (start + dur > 20) { errEl.textContent = '结束时间不能超过 20:00'; errEl.style.display = 'block'; return; }
+
+  errEl.style.display = 'none';
+  document.getElementById('submitBtn').disabled = true;
+  document.getElementById('submitBtn').textContent = '提交中...';
+
+  api.post('/api/bookings', {
+    roomId: roomId,
+    date: selectedDate,
+    startTime: start,
+    endTime: start + dur,
+    title: title,
+    organizer: organizer,
+    attendees: attendees,
+    note: note
+  }).then(function() {
+    closeModal();
+    showToast('已预约 ' + r.name + ' ' + fmtHour(start) + '-' + fmtHour(start+dur), 'success');
+    loadBookings();
+  }).catch(function(e) {
+    errEl.textContent = e.message || '预约失败';
+    errEl.style.display = 'block';
+    document.getElementById('submitBtn').disabled = false;
+    document.getElementById('submitBtn').textContent = '确认预约';
+  });
+}
+
+function cancelBooking(id) {
+  if (!confirm('确认取消此预约？')) return;
+  api.del('/api/bookings/' + id).then(function() {
+    showToast('已取消预约', 'success');
+    loadBookings();
+  }).catch(function(e) {
+    showToast(e.message || '取消失败', 'error');
+  });
+}
+
+// ========== 初始化 ==========
+loadBookings();
+</script>
+</body>
+</html>
